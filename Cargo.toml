@@ -1,7 +1,13 @@
 [package]
 name = "solovaykitaev"
+description = "An Implementation of the Solovay-Kitaev Algorithm in Rust for Logosq."
+homepage = "https://github.com/kadsendino/solovaykitaev"
+repository = "https://github.com/kadsendino/solovaykitaev"
 version = "0.1.0"
 edition = "2024"
+readme = "README.md"
+keywords = ["logosq", "quantum-computation","solovay-kitaev"]
+license-file = "LICENSE"
 
 [dependencies]
 logosq = "0.2.5"
