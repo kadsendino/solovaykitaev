@@ -7,7 +7,6 @@ This is an Implementation of the Solovay-Kitaev Algorithm in Rust for Logosq.
 To use this library in your own Rust project just run.
 
 ```
-
 cargo add solovaykitaev
 ```
 
