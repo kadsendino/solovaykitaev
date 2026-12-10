@@ -6,7 +6,7 @@ repository = "https://github.com/kadsendino/solovaykitaev"
 version = "0.1.0"
 edition = "2024"
 readme = "README.md"
-keywords = ["logosq", "quantum-computation","solovay-kitaev"]
+keywords = ["logosq", "quantum","solovay-kitaev"]
 license-file = "LICENSE"
 
 [dependencies]
