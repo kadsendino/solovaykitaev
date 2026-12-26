@@ -1,7 +1,7 @@
 pub mod basic_approx;
-pub mod basis_gate_set;
+pub mod instruction_set;
 pub mod sk_result;
-use basis_gate_set::BasisGateSet;
+use instruction_set::InstructionSet;
 use basic_approx::BasicApproximation;
 
 pub mod labeled_gate;
@@ -21,15 +21,15 @@ use rayon::prelude::*;
 use std::collections::HashSet;
 
 pub struct SolovayKitaev {
-    basis_gate_set : BasisGateSet,
+    instruction_set : InstructionSet,
     basic_approximations : Vec<BasicApproximation>,
 }
 
 impl SolovayKitaev {
     /// Creates a new [`SolovayKitaev`].
-    pub fn new(basis_gate_set: BasisGateSet, l0 : u64) -> Self {
+    pub fn new(instruction_set: InstructionSet, l0 : u64) -> Self {
         let basic_approximations : Vec<BasicApproximation> = vec![];
-        let mut new_self : SolovayKitaev = Self { basis_gate_set , basic_approximations};
+        let mut new_self : SolovayKitaev = Self { instruction_set , basic_approximations};
         new_self.generate_basic_approximations(l0);
         new_self
     }
@@ -221,9 +221,9 @@ impl SolovayKitaev {
     pub fn generate_basic_approximations(&mut self, l0: u64) {
         self.basic_approximations = vec![BasicApproximation::new(vec![])];
 
-        // single gates from basis_gates
+        // single gates from instructions
         self.basic_approximations.extend(
-            self.basis_gate_set.basis_gates
+            self.instruction_set.instructions()
                 .iter()
                 .map(|gate| BasicApproximation::new(vec![gate.clone()])),
         );
@@ -242,7 +242,7 @@ impl SolovayKitaev {
             let mut next: Vec<BasicApproximation> = current
                 .par_iter()
                 .flat_map_iter(|approx| {
-                    self.basis_gate_set.basis_gates.iter().filter_map(move |gate| {
+                    self.instruction_set.instructions().iter().filter_map(move |gate| {
                         let expected_len = approx.gates().len() + 1;
                         let mut new_gates = Vec::with_capacity(expected_len);
                         new_gates.extend_from_slice(approx.gates());
@@ -278,7 +278,7 @@ impl SolovayKitaev {
             let mut next: Vec<BasicApproximation> = current
                 .par_iter()
                 .flat_map_iter(|approx| {
-                    self.basis_gate_set.basis_gates.iter().filter_map(move |gate| {
+                    self.instruction_set.instructions().iter().filter_map(move |gate| {
                         let expected_len = approx.gates().len() + 1;
                         let mut new_gates = Vec::with_capacity(expected_len);
                         new_gates.extend_from_slice(approx.gates());

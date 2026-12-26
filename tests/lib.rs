@@ -13,7 +13,7 @@ use logosq::{Gate, MatrixGate, State};
     use logosq::num_complex::Complex64;
     use solovaykitaev::utils::{dagger, distance, eigenvalues, inverse_array, is_identity, optimize_circuit, spectralnorm, to_su2, vec_to_gate};
     use solovaykitaev::labeled_gate::{LabeledGate, h_lgate, t_lgate, x_lgate, y_lgate, z_lgate};
-    use solovaykitaev::basis_gate_set::BasisGateSet;
+    use solovaykitaev::instruction_set::InstructionSet;
     use solovaykitaev::SolovayKitaev;
 
     use crate::common::{ERROR, approx_eq,i_gate};
@@ -24,13 +24,13 @@ use logosq::{Gate, MatrixGate, State};
         let t : LabeledGate = LabeledGate::new(t_gate(), "T");
         let z : LabeledGate = LabeledGate::new(z_gate(), "z");
 
-        let basis = BasisGateSet::new(vec![h.clone()]);
+        let basis = InstructionSet::new(vec![h.clone()]);
         let sk = SolovayKitaev::new(basis, 6);
         let basic_approx: Vec<LabeledGate> = sk.calculate_basic_approximation(h.clone());
         let basic_approx_labels = basic_approx.iter().map(|x| x.label()).collect::<Vec<_>>();
         assert_eq!(basic_approx_labels,vec!["H"]);
 
-        let basis = BasisGateSet::new(vec![h.clone(),t.clone()]);
+        let basis = InstructionSet::new(vec![h.clone(),t.clone()]);
         let sk = SolovayKitaev::new(basis, 6);
         let basic_approx: Vec<LabeledGate> = sk.calculate_basic_approximation(z);
         let basic_approx_labels = basic_approx.iter().map(|x| x.label()).collect::<Vec<_>>();
@@ -39,7 +39,7 @@ use logosq::{Gate, MatrixGate, State};
 
     #[test]
     fn test_sk_does_not_panic_and_produces_a_circuit() {
-        let basis = BasisGateSet::new(vec![
+        let basis = InstructionSet::new(vec![
             LabeledGate::new(h_gate(), "H"),
             LabeledGate::new(t_gate(), "T"),
         ]);
@@ -77,7 +77,7 @@ use logosq::{Gate, MatrixGate, State};
 
     #[test]
     fn test_run_error_decreases_with_depth_instances() {
-        let basis = BasisGateSet::new(vec![
+        let basis = InstructionSet::new(vec![
             LabeledGate::new(h_gate(), "H"),
             LabeledGate::new(t_gate(), "T"),
         ]);
@@ -92,7 +92,7 @@ use logosq::{Gate, MatrixGate, State};
 
     #[test]
     fn test_gc_decompose() {
-        let basis = BasisGateSet::new(vec![
+        let basis = InstructionSet::new(vec![
             LabeledGate::new(h_gate(), "H"),
             LabeledGate::new(t_gate(), "T"),
         ]);

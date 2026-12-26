@@ -2,12 +2,12 @@ use crate::labeled_gate::LabeledGate;
 
 #[derive(Debug)]
 #[derive(Clone)]
-pub struct BasisGateSet {
+pub struct InstructionSet {
     pub basis_gates: Vec<LabeledGate>,
 }
 
-impl BasisGateSet {
-    /// Creates a new [`BasisGateSet`].
+impl InstructionSet {
+    /// Creates a new [`InstructionSet`].
     pub fn new(basis_gates: Vec<LabeledGate>) -> Self {
 
         // Extend BasisGateSet by missing inverses
@@ -21,8 +21,8 @@ impl BasisGateSet {
         Self { basis_gates: extended_base }
     }
 
-    /// Returns a reference to the basis gates of this [`BasisGateSet`].
-    pub fn basis_gates(&self) -> &[LabeledGate] {
+    /// Returns a reference to the instructions of this [`InstructionSet`].
+    pub fn instructions(&self) -> &[LabeledGate] {
         &self.basis_gates
     }
 
