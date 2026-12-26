@@ -2,7 +2,7 @@
 mod tests {
     #![allow(unused_imports)]
     use logosq::gates::matrix::{h_gate, x_gate, z_gate, y_gate ,t_gate};
-    use solovaykitaev::instruction_set::InstructionSet;
+    use solovaykitaev::instruction_set::{self, InstructionSet};
     use solovaykitaev::labeled_gate::LabeledGate;
     use solovaykitaev::utils::{distance, optimize_circuit, to_su2};
     use solovaykitaev::SolovayKitaev;
@@ -41,7 +41,7 @@ mod tests {
         let t_dg = LabeledGate::new(MatrixGate { matrix: t_dg_matrix.clone() }, "T'^-1");
         println!("target T^-1'={:?}", t_dg_matrix.clone());
 
-        let basis_gates: Vec<LabeledGate> = vec![ih.clone(), t.clone()];
+        let instruction_set: Vec<LabeledGate> = vec![ih.clone(), t.clone()];
 
         // construct the target as 5-gate sequence
         // U = iH * T' * iH * (T')^† * iH
@@ -55,7 +55,7 @@ mod tests {
         println!("target U = iH·T'·iH·T'^-1·iH =\n{:?}", matrix);
         let gate_to_approximate = LabeledGate::new(MatrixGate { matrix: matrix.clone() }, "U");
 
-        let mut sk: SolovayKitaev = SolovayKitaev::new(InstructionSet::new(basis_gates),1);
+        let mut sk: SolovayKitaev = SolovayKitaev::new(InstructionSet::new(instruction_set),1);
         let result = sk.sk_target(gate_to_approximate.clone(), 0.001);
 
         assert_eq!(result.labels(),vec!["iH","T'","iH^-1","T'^-1","iH","T'^-1","iH^-1","T'","T'^-1","iH^-1","T'"])
