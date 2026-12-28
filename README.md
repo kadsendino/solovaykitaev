@@ -4,10 +4,16 @@ This is an Implementation of the Solovay-Kitaev Algorithm in Rust for Logosq.
 
 ## Installation
 
-To use this library in your own Rust project just run.
+To import the library into any existing Rust project use
 
 ```
 cargo add solovaykitaev
+```
+
+Alternatively, it can be imported by adding the library as a dependency in the `Cargo.toml` file as follows:
+```
+[dependencis]
+solovaykitaev = 0.2.0
 ```
 
 ## Example
