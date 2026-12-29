@@ -10,7 +10,7 @@ impl InstructionSet {
     /// Creates a new [`InstructionSet`].
     pub fn new(instructions: Vec<LabeledGate>) -> Self {
 
-        // Extend BasisGateSet by missing inverses
+        // Extend InstructionSet by missing inverses
         let mut extended_base = instructions.clone();
         for gate in &instructions {
             if !instructions.contains(&gate.inverse()) {

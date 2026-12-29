@@ -7,11 +7,11 @@ mod tests {
     use std::error;
 
     use logosq::vis::gate;
-use logosq::{Gate, MatrixGate, State};
+    use logosq::{Gate, MatrixGate, State};
     use logosq::gates::matrix::{h_gate, x_gate, z_gate, y_gate ,t_gate};
     use logosq::ndarray::Array2;
     use logosq::num_complex::Complex64;
-    use solovaykitaev::utils::{dagger, distance, eigenvalues, inverse_array, is_identity, optimize_circuit, spectralnorm, to_su2, vec_to_gate};
+    use solovaykitaev::utils::{dagger, distance, eigenvalues, inverse_array, is_identity, optimize_circuit, spectralnorm, su2_from_axis_angle, to_su2, vec_to_gate};
     use solovaykitaev::labeled_gate::{LabeledGate, h_lgate, t_lgate, x_lgate, y_lgate, z_lgate};
     use solovaykitaev::instruction_set::InstructionSet;
     use solovaykitaev::SolovayKitaev;
@@ -24,14 +24,14 @@ use logosq::{Gate, MatrixGate, State};
         let t : LabeledGate = LabeledGate::new(t_gate(), "T");
         let z : LabeledGate = LabeledGate::new(z_gate(), "z");
 
-        let basis = InstructionSet::new(vec![h.clone()]);
-        let sk = SolovayKitaev::new(basis, 6);
+        let instructions_set = InstructionSet::new(vec![h.clone()]);
+        let sk = SolovayKitaev::new(instructions_set, 6);
         let basic_approx: Vec<LabeledGate> = sk.calculate_basic_approximation(h.clone());
         let basic_approx_labels = basic_approx.iter().map(|x| x.label()).collect::<Vec<_>>();
         assert_eq!(basic_approx_labels,vec!["H"]);
 
-        let basis = InstructionSet::new(vec![h.clone(),t.clone()]);
-        let sk = SolovayKitaev::new(basis, 6);
+        let instructions_set = InstructionSet::new(vec![h.clone(),t.clone()]);
+        let sk = SolovayKitaev::new(instructions_set, 6);
         let basic_approx: Vec<LabeledGate> = sk.calculate_basic_approximation(z);
         let basic_approx_labels = basic_approx.iter().map(|x| x.label()).collect::<Vec<_>>();
         assert_eq!(basic_approx_labels,vec!["T","T","T","T"])
@@ -39,11 +39,11 @@ use logosq::{Gate, MatrixGate, State};
 
     #[test]
     fn test_sk_does_not_panic_and_produces_a_circuit() {
-        let basis = InstructionSet::new(vec![
+        let instructions_set = InstructionSet::new(vec![
             LabeledGate::new(h_gate(), "H"),
             LabeledGate::new(t_gate(), "T"),
         ]);
-        let mut sk = SolovayKitaev::new(basis, 2);
+        let mut sk = SolovayKitaev::new(instructions_set, 2);
         let _circ = sk.sk(i_gate(), 0);
     }
 
@@ -77,11 +77,11 @@ use logosq::{Gate, MatrixGate, State};
 
     #[test]
     fn test_run_error_decreases_with_depth_instances() {
-        let basis = InstructionSet::new(vec![
+        let instructions_set = InstructionSet::new(vec![
             LabeledGate::new(h_gate(), "H"),
             LabeledGate::new(t_gate(), "T"),
         ]);
-        let mut sk = SolovayKitaev::new(basis, 2);
+        let mut sk = SolovayKitaev::new(instructions_set, 2);
         let max_depth = 3;
 
         let target = LabeledGate::new(y_gate(), "Y");
@@ -92,11 +92,11 @@ use logosq::{Gate, MatrixGate, State};
 
     #[test]
     fn test_gc_decompose() {
-        let basis = InstructionSet::new(vec![
+        let instructions_set = InstructionSet::new(vec![
             LabeledGate::new(h_gate(), "H"),
             LabeledGate::new(t_gate(), "T"),
         ]);
-        let sk = SolovayKitaev::new(basis, 2);
+        let sk = SolovayKitaev::new(instructions_set, 2);
 
         let test_gates = vec![h_lgate(),x_lgate(),y_lgate(),z_lgate(),t_lgate()];
 
@@ -119,5 +119,39 @@ use logosq::{Gate, MatrixGate, State};
             println!("||V·W·V†·W† - Gate|| = {}  (should be ~0)", distance(&all, gate.matrix()));
             assert!(approx_eq(distance(&all, &to_su2(gate.matrix())), 0.0, ERROR));
         }
+    }
+
+    #[test]
+    fn test_gc_decompose2() {
+        let instructions_set = InstructionSet::new(vec![
+            LabeledGate::new(h_gate(), "H"),
+            LabeledGate::new(t_gate(), "T"),
+        ]);
+        let sk = SolovayKitaev::new(instructions_set, 2);
+
+        // Gate with p̂ = -n̂: the inverse of the commutator Rx(phi)·Ry(phi)·Rx(phi)†·Ry(phi)†
+        let phi = 0.7;
+        let rx = su2_from_axis_angle(&[1.0, 0.0, 0.0], phi);
+        let ry = su2_from_axis_angle(&[0.0, 1.0, 0.0], phi);
+        let comm = rx.dot(&ry).dot(&dagger(&rx)).dot(&dagger(&ry));
+        let gate = LabeledGate::new(MatrixGate { matrix: dagger(&comm) }, "p = -n");
+
+        let (v,w) : (LabeledGate,LabeledGate) = sk.gc_decompose(&gate);
+
+        // Check if || V·W·V†·W† - Gate || = 0.0
+        let v_dot_w = v.matrix().dot(w.matrix());
+        let vd_dot_wd = dagger(v.matrix()).dot(&dagger(w.matrix()));
+        let all = v_dot_w.dot(&vd_dot_wd);
+
+        println!("Running Gate: {}",gate.label());
+        println!("||I-V|| = {}", distance(i_gate().matrix(), v.matrix()));
+        println!("||I-W|| = {}", distance(i_gate().matrix(), w.matrix()));
+        assert!(approx_eq(distance(i_gate().matrix(), v.matrix()),distance(i_gate().matrix(), w.matrix()),1e-8));
+
+        println!("√||I-Gate||/2  = {}", (distance(i_gate().matrix(), gate.matrix())/2.0).sqrt() );
+        assert!(approx_eq(distance(i_gate().matrix(), v.matrix()),(distance(i_gate().matrix(), gate.matrix())/2.0).sqrt(),0.2));
+
+        println!("||V·W·V†·W† - Gate|| = {}  (should be ~0)", distance(&all, &to_su2(gate.matrix())));
+        assert!(approx_eq(distance(&all, &to_su2(gate.matrix())), 0.0, ERROR));
     }
 }

@@ -12,7 +12,6 @@ pub fn distance(u : &Array2<Complex64> ,v : &Array2<Complex64>) -> f64 {
 /// spectral norm implemented Roger A. Horn and Charles R. Johnson. Norms for vectors and matrices. Cambridge University Press, 1985, pp. 257–342.
 pub fn spectralnorm(u: &Array2<Complex64>) -> f64 {
     let eigvals = eigenvalues(&dagger(u).dot(u));
-    // println!("{:?}",eigvals);
     let lambda_max: f64 = if eigvals[0] > eigvals[1] {
         eigvals[0]
     } else {
@@ -184,3 +183,14 @@ pub fn print_labels(a: &[LabeledGate]) {
     println!("{:?}",a.iter().map(|gate| gate.label()).collect::<Vec<_>>());
 }
 
+pub fn cross3(a: &[f64; 3], b: &[f64; 3]) -> [f64; 3] {
+    [
+        a[1]*b[2] - a[2]*b[1],
+        a[2]*b[0] - a[0]*b[2],
+        a[0]*b[1] - a[1]*b[0],
+    ]
+}
+
+pub fn norm3(a: &[f64; 3]) -> f64 {
+    (a[0]*a[0] + a[1]*a[1] + a[2]*a[2]).sqrt()
+}

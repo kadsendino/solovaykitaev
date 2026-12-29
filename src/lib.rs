@@ -15,7 +15,7 @@ use logosq::num_complex::Complex64;
 
 use logosq::MatrixGate;
 
-use crate::{sk_result::SKResult, utils::optimize_circuit};
+use crate::{sk_result::SKResult, utils::{cross3, norm3, optimize_circuit}};
 
 use rayon::prelude::*;
 use std::collections::HashSet;
@@ -79,9 +79,6 @@ impl SolovayKitaev {
         let difference_gate: LabeledGate = LabeledGate::new(MatrixGate { matrix: u.matrix().dot(&dagger(vec_to_gate(&u_n).matrix())) }, u.label());
         let (v,w) : (LabeledGate,LabeledGate) = self.gc_decompose(&difference_gate);
 
-        // println!("{:?}",v);
-        // println!("{:?}",w);
-
         let v_seq = self.run(v.clone(), depth - 1);
         let w_seq = self.run(w.clone(), depth - 1);
 
@@ -96,24 +93,12 @@ impl SolovayKitaev {
         result.extend(w_seq.clone());
         result.extend(inverse_array(&v_seq));
         result.extend(inverse_array(&w_seq));
-        // println!("{}",distance(u.matrix(), vec_to_gate(&u_n).matrix()));
-        // println!("{}",distance(difference_gate.matrix(), vec_to_gate(&v_seq).matrix()));
-        // println!("{}",distance(difference_gate.matrix(), &zero));
-        // println!("{:?}",difference_gate);
-        // println!("----------------------------");
-        // println!("{:?}",vec_to_gate(&v_seq));
-        // print_labels(&v_seq);
-        // print_labels(&w_seq);
-        // println!("{:?}",vec_to_gate(&w_seq));
         result.extend(u_n.clone());
 
         result
     }
 
     pub fn gc_decompose(&self, u: &LabeledGate) -> (LabeledGate, LabeledGate) {
-        println!("----------------------------");
-        println!("{:?}",u);
-        println!("----------------------------");
         let mat = &to_su2(u.matrix());
 
         // calculate rotation angle theta from U
@@ -122,7 +107,6 @@ impl SolovayKitaev {
         let cos_half_theta = ((mat[[0,0]].re + mat[[1,1]].re) / 2.0).clamp(-1.0, 1.0);
         let theta = 2.0 * cos_half_theta.acos();
         let p_axis = axis(mat);
-        println!("Theta: {} , Axis: {:?}",theta,p_axis);
 
         // solve for phi such that sin(theta/2) = 2*sin^2(phi/2)*sqrt(1 - sin^4(phi/2))
         let phi = {
@@ -130,7 +114,6 @@ impl SolovayKitaev {
             let phi_over_2 = sin4.sqrt().sqrt().asin(); // s = sin(phi/2)
             phi_over_2 * 2.0
         };
-        println!("Phi: {}",phi);
 
         // build V = Rx(phi), W = Ry(phi)
         // Rx(phi) = [[cos(phi/2), -i*sin(phi/2)], [-i*sin(phi/2), cos(phi/2)]]
@@ -140,42 +123,47 @@ impl SolovayKitaev {
         let i_s = Complex64::new(0.0, -(phi / 2.0).sin());
         let s = Complex64::new((phi / 2.0).sin(), 0.0);
         let v_mat = Array2::from_shape_vec((2, 2), vec![c, i_s, i_s, c]).unwrap();
-        println!("V: {:?}",v_mat);
         let w_mat = Array2::from_shape_vec((2, 2), vec![c, -s, s, c]).unwrap();
-        println!("W: {:?}",w_mat);
 
         // compute S such that U = S*(V*W*V†*W†)*S†
         let comm = v_mat.dot(&w_mat).dot(&dagger(&v_mat)).dot(&dagger(&w_mat));
         let n = axis(&comm);
 
         // S is the rotation that carries n̂ onto p̂.
-        // The axis and angle of S follow from the definitions of cross and dot product
         //   angle = arccos(n̂ · p̂)
         //   axis  = (n̂ × p̂) / |n̂ × p̂|
+        // Degenerate cases (n̂ × p̂ = 0):
+        //   n̂ = +p̂: S = I
+        //   n̂ = -p̂: S = rotation by π about any k̂ ⟂ n̂
         let dot = (n[0]*p_axis[0] + n[1]*p_axis[1] + n[2]*p_axis[2]).clamp(-1.0, 1.0);
-        let cross = [
-            n[1]*p_axis[2] - n[2]*p_axis[1],
-            n[2]*p_axis[0] - n[0]*p_axis[2],
-            n[0]*p_axis[1] - n[1]*p_axis[0],
-        ];
-        let cross_norm = (cross[0]*cross[0] + cross[1]*cross[1] + cross[2]*cross[2]).sqrt();
-        let s_mat = if cross_norm < 1e-10 {
-            Array2::eye(2).mapv(|x: f64| Complex64::new(x, 0.0))
-        } else {
+        let cross = cross3(&n, &p_axis);
+        let cross_norm = norm3(&cross);
+
+        let s_mat = if cross_norm >= 1e-10 {
             let ax = [cross[0]/cross_norm, cross[1]/cross_norm, cross[2]/cross_norm];
             su2_from_axis_angle(&ax, dot.acos())
+        } else if dot > 0.0 {
+            Array2::eye(2).mapv(|x: f64| Complex64::new(x, 0.0))
+        } else {
+            let (ax, ay, az) = (n[0].abs(), n[1].abs(), n[2].abs());
+            let e = if ax <= ay && ax <= az {
+                [1.0, 0.0, 0.0]
+            } else if ay <= az {
+                [0.0, 1.0, 0.0]
+            } else {
+                [0.0, 0.0, 1.0]
+            };
+            let k = cross3(&n, &e);
+            let k_norm = norm3(&k);
+            su2_from_axis_angle(
+                &[k[0]/k_norm, k[1]/k_norm, k[2]/k_norm],
+                std::f64::consts::PI,
+            )
         };
-
-        let reconstructed = s_mat.dot(&comm).dot(&dagger(&s_mat));
-        let diff = &reconstructed - mat;
-        let err = diff.iter().map(|z| z.norm_sqr()).sum::<f64>().sqrt();
-        println!("||S·C·S† - U|| = {:.2e}  (should be ~0)", err);
 
         // V_tilde = S*V*S†,  W_tilde = S*W*S†
         let v_tilde_mat = s_mat.dot(&v_mat).dot(&dagger(&s_mat));
-        println!("~V: {:?}",v_tilde_mat);
         let w_tilde_mat = s_mat.dot(&w_mat).dot(&dagger(&s_mat));
-        println!("~W: {:?}",w_tilde_mat);
 
         let v_tilde = LabeledGate::new(
             MatrixGate::new(v_tilde_mat),
