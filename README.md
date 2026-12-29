@@ -14,7 +14,7 @@ Alternatively, it can be imported by adding the library as a dependency in the `
 
 ```
 [dependencis]
-solovaykitaev = 0.2.0
+solovaykitaev = 0.3.0
 ```
 
 ## Example
